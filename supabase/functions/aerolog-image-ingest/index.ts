@@ -209,7 +209,7 @@ async function importPost(postId: number) {
   const storedType = (publicResponse.headers.get("content-type") ?? "").split(";")[0].toLowerCase();
   if (storedType !== contentType) throw new Error("Stored image Content-Type did not match the uploaded file.");
 
-  const sourceTitle = fileTitle.replace(/^File:/, "").replace(/ /g, "_");
+  const sourceTitle = (fileTitle.startsWith("File:") ? fileTitle : `File:${fileTitle}`).replace(/ /g, "_");
   const sourceUrl = `https://commons.wikimedia.org/wiki/${encodeURIComponent(sourceTitle).replace(/%3A/gi, ":").replace(/%2F/gi, "/")}`;
   const imageCredit = `${credit} / Wikimedia Commons${candidate.articleTitle ? ` · Wikipedia: ${candidate.articleTitle}` : ""}`;
   const { error: updateError } = await supabase.from("posts").update({
