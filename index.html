@@ -94,12 +94,12 @@ function formatPostTime(value){if(!value)return "게시됨";const d=new Date(val
 async function loadSupabasePosts(){
  const status=document.getElementById("dbStatus");
  try{
-  // The current posts table has only: id, title, category, content.
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/posts?select=id,title,category,content&order=id.desc`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${SUPABASE_PUBLISHABLE_KEY}`} });
+  // Load image_url with each post so Supabase-hosted images appear in the feed.
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/posts?select=id,title,category,content,image_url,created_at&order=created_at.desc.nullslast,id.desc`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${SUPABASE_PUBLISHABLE_KEY}`} });
   if(!response.ok){const detail=await response.text();throw new Error(`HTTP ${response.status}: ${detail}`);}
   const rows=await response.json();
   const categoryMap={"Aircraft Design":"항공기 설계","Aircraft Archive":"항공기 도감","Aerodynamics":"공력·추진","Propulsion":"공력·추진","Flight Control":"비행제어","Technology Trends":"기술 동향"};
-  dbPosts=rows.map(row=>({id:`db-${row.id}`,isDb:true,cat:categoryMap[row.category]||row.category||"기타",name:"AEROLOG 데이터 피드",handle:"@aerolog",avatar:"✈️",time:"Supabase",title:row.title||"제목 없음",body:row.content||"",image_url:"",comments:[],likes:0,tag:"#AEROLOG"}));
+  dbPosts=rows.map(row=>({id:`db-${row.id}`,isDb:true,cat:categoryMap[row.category]||row.category||"기타",name:"AEROLOG 데이터 피드",handle:"@aerolog",avatar:"✈️",time:formatPostTime(row.created_at),title:row.title||"제목 없음",body:row.content||"",image_url:row.image_url||"",comments:[],likes:0,tag:"#AEROLOG"}));
   status.textContent=`Supabase 연결 성공 · 데이터베이스 게시글 ${rows.length}개`;
   render();
  }catch(error){
