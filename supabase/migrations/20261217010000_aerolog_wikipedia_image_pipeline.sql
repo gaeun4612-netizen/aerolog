@@ -1,4 +1,4 @@
--- AEROLOG: Wikipedia/Commons aircraft image ingest pipeline
+-- AEROLOG: Wikimedia aircraft photos + original technical diagrams image pipeline
 begin;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -7,7 +7,7 @@ values (
   'aerolog-images',
   true,
   8388608,
-  array['image/jpeg', 'image/png', 'image/webp']::text[]
+  array['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']::text[]
 )
 on conflict (id) do update
 set public = true,
@@ -65,7 +65,7 @@ as $$
 declare
   v_token text;
 begin
-  if new.category <> 'Aircraft Archive' or nullif(new.image_url, '') is not null then
+  if new.category not in ('Aircraft Archive','Aircraft Design','Aerodynamics','Propulsion','Flight Control')\n     or nullif(new.image_url, '') is not null then
     return new;
   end if;
 
@@ -110,14 +110,14 @@ drop trigger if exists aerolog_image_ingest_after_insert on public.posts;
 create trigger aerolog_image_ingest_after_insert
 after insert on public.posts
 for each row
-when (new.category = 'Aircraft Archive' and (new.image_url is null or new.image_url = ''))
+when (new.category in ('Aircraft Archive','Aircraft Design','Aerodynamics','Propulsion','Flight Control') and (new.image_url is null or new.image_url = ''))
 execute function private.enqueue_aerolog_image_import();
 
 drop trigger if exists aerolog_image_ingest_after_update on public.posts;
 create trigger aerolog_image_ingest_after_update
 after update of title, category, image_url on public.posts
 for each row
-when (new.category = 'Aircraft Archive' and (new.image_url is null or new.image_url = ''))
+when (new.category in ('Aircraft Archive','Aircraft Design','Aerodynamics','Propulsion','Flight Control') and (new.image_url is null or new.image_url = ''))
 execute function private.enqueue_aerolog_image_import();
 
 commit;
