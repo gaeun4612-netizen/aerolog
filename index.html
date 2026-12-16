@@ -51,6 +51,7 @@ main{min-width:0}.topbar{display:flex;justify-content:space-between;align-items:
   <section class="composer">
     <div class="avatar">🧑‍✈️</div><div style="flex:1;min-width:0"><textarea id="newpost" placeholder="오늘 발견한 항공 지식을 기록해 보세요..."></textarea><div class="composer-actions"><button class="soft" id="promptBtn">＋ 학습 메모</button><button class="primary" id="publish">게시하기</button></div></div>
   </section>
+  <div id="dbStatus" role="status" style="padding:8px 14px;background:#f0f8fc;color:#397b9e;font-size:12px;border:1px solid #e3eef4;border-top:0">Supabase 게시글을 확인하고 있어요...</div>
   <section class="feed" id="feed"></section>
 </main>
 <aside class="right">
@@ -93,16 +94,17 @@ function formatPostTime(value){if(!value)return "게시됨";const d=new Date(val
 async function loadSupabasePosts(){
  const status=document.getElementById("dbStatus");
  try{
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/posts?select=id,title,category,content,image_url,created_at&order=created_at.desc`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${SUPABASE_PUBLISHABLE_KEY}`}});
+  // The current posts table has only: id, title, category, content.
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/posts?select=id,title,category,content&order=id.desc`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${SUPABASE_PUBLISHABLE_KEY}`} });
   if(!response.ok){const detail=await response.text();throw new Error(`HTTP ${response.status}: ${detail}`);}
   const rows=await response.json();
   const categoryMap={"Aircraft Design":"항공기 설계","Aircraft Archive":"항공기 도감","Aerodynamics":"공력·추진","Propulsion":"공력·추진","Flight Control":"비행제어","Technology Trends":"기술 동향"};
-  dbPosts=rows.map(row=>({id:`db-${row.id}`,isDb:true,cat:categoryMap[row.category]||row.category||"기타",name:"AEROLOG 데이터 피드",handle:"@aerolog",avatar:"✈️",time:formatPostTime(row.created_at),title:row.title||"제목 없음",body:row.content||"",image_url:row.image_url||"",comments:[],likes:0,tag:"#AEROLOG"}));
-  status.textContent=`Supabase 연결 완료 · 데이터베이스 게시글 ${rows.length}개`;
+  dbPosts=rows.map(row=>({id:`db-${row.id}`,isDb:true,cat:categoryMap[row.category]||row.category||"기타",name:"AEROLOG 데이터 피드",handle:"@aerolog",avatar:"✈️",time:"Supabase",title:row.title||"제목 없음",body:row.content||"",image_url:"",comments:[],likes:0,tag:"#AEROLOG"}));
+  status.textContent=`Supabase 연결 성공 · 데이터베이스 게시글 ${rows.length}개`;
   render();
  }catch(error){
   console.error("AEROLOG Supabase load failed:",error);
-  status.textContent="데이터베이스 게시글을 불러오지 못했어요. 기존 예시 피드는 계속 표시됩니다.";
+  status.textContent=`Supabase 조회 실패: ${error.message}`;
  }
 }
 function render(){
