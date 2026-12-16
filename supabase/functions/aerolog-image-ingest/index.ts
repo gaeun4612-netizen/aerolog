@@ -182,7 +182,9 @@ function createOriginalDiagram(post: { title: string; content?: string; category
       </g>
       <text x="82" y="390" font-family="Noto Sans KR,Arial,sans-serif" font-size="13" fill="#597486">층별 섬유 방향을 조합해 강성·강도 특성을 설계</text>`;
   } else if (post.category === "Aircraft Design") {
-    key = lower.includes("날개") ? "wing-internal-structure" : "semi-monocoque-fuselage";
+    key = (post.title.toLowerCase().includes("세미모노코크") || post.title.toLowerCase().includes("동체"))
+      ? "semi-monocoque-fuselage"
+      : (lower.includes("날개") ? "wing-internal-structure" : "semi-monocoque-fuselage");
     body = `
       <text x="82" y="145" font-family="Noto Sans KR,Arial,sans-serif" font-size="17" fill="#37586b">동체 외피와 내부 보강재의 하중 분담</text>
       <path d="M145 230 Q175 165 260 165 L710 165 Q795 165 835 230 Q795 295 710 295 L260 295 Q175 295 145 230Z" fill="#d4e5ed" stroke="#66899e" stroke-width="3"/>
