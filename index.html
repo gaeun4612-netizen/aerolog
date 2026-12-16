@@ -70,6 +70,10 @@ const posts=[
 {id:5,cat:"항공기 도감",name:"Rotorcraft Journal",handle:"@rotor.journal",avatar:"🚁",time:"2시간",title:"V-22 Osprey — 헬리콥터와 비행기의 경계",body:"틸트로터 항공기인 V-22는 로터/프로펠러 나셀을 회전시켜 수직 이착륙과 고정익 순항을 모두 수행합니다. 핵심 난제는 수직 비행에서 전진 비행으로 넘어가는 <strong>전환(Transition)</strong> 구간이에요.",visual:"osprey",caption:"TILTROTOR · CONVERSION FLIGHT",callout:"전환 중에는 로터 추력과 날개 양력의 분담이 계속 변합니다. 속도, 받음각, 피칭 모멘트, 조종 권한을 통합적으로 관리해야 해요.",question:"전환 도중 날개가 충분한 양력을 만들기 전에 로터를 너무 일찍 기울이면 어떤 위험이 생길까요?",likes:52,comments:[],tag:"#VTOL"},
 {id:6,cat:"항공기 설계",name:"Structures 101",handle:"@structures101",avatar:"📐",time:"3시간",title:"익면하중(Wing Loading)이 낮으면 무조건 좋을까?",body:"익면하중은 항공기 중량을 날개 면적으로 나눈 값(W/S)입니다. 일반적으로 익면하중이 낮으면 실속속도와 이착륙 속도를 낮추는 데 유리하지만, 날개가 커지면 구조 중량과 항력이 증가할 수 있습니다.",visual:"wingload",caption:"WING LOADING · DESIGN TRADE-OFF",callout:"실속속도는 다른 조건이 같을 때 익면하중의 제곱근에 비례합니다. 따라서 설계는 한 가지 지표만 최소화하는 문제가 아니라 여러 성능 사이의 절충이에요.",question:"같은 중량에서 날개 면적을 2배로 늘리면 실속속도는 어떻게 변할까요?",likes:37,comments:[],tag:"#AircraftDesign"}
 ];
+// Supabase public browser configuration (Publishable key only; never put a Secret/service_role key here).
+const SUPABASE_URL="https://urwdnynygxzvhqgcnlua.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_00WM4wi4yoT-2THkwDaA9A_oPlxkVmj";
+let dbPosts=[];
 let active="추천",bookmarks=new Set(),liked=new Set(),read=new Set(),custom=[],searchTerm="";
 const feed=document.getElementById("feed");
 function art(kind){
@@ -83,8 +87,26 @@ function art(kind){
  };
  return svg[kind]||svg.wing;
 }
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+function safeImageUrl(value){try{const u=new URL(value);return (u.protocol==="https:"||u.protocol==="http:")?escapeHtml(u.href):"";}catch{return "";}}
+function formatPostTime(value){if(!value)return "게시됨";const d=new Date(value);if(Number.isNaN(d.getTime()))return "게시됨";return d.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});}
+async function loadSupabasePosts(){
+ const status=document.getElementById("dbStatus");
+ try{
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/posts?select=id,title,category,content,image_url,created_at&order=created_at.desc`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:`Bearer ${SUPABASE_PUBLISHABLE_KEY}`}});
+  if(!response.ok){const detail=await response.text();throw new Error(`HTTP ${response.status}: ${detail}`);}
+  const rows=await response.json();
+  const categoryMap={"Aircraft Design":"항공기 설계","Aircraft Archive":"항공기 도감","Aerodynamics":"공력·추진","Propulsion":"공력·추진","Flight Control":"비행제어","Technology Trends":"기술 동향"};
+  dbPosts=rows.map(row=>({id:`db-${row.id}`,isDb:true,cat:categoryMap[row.category]||row.category||"기타",name:"AEROLOG 데이터 피드",handle:"@aerolog",avatar:"✈️",time:formatPostTime(row.created_at),title:row.title||"제목 없음",body:row.content||"",image_url:row.image_url||"",comments:[],likes:0,tag:"#AEROLOG"}));
+  status.textContent=`Supabase 연결 완료 · 데이터베이스 게시글 ${rows.length}개`;
+  render();
+ }catch(error){
+  console.error("AEROLOG Supabase load failed:",error);
+  status.textContent="데이터베이스 게시글을 불러오지 못했어요. 기존 예시 피드는 계속 표시됩니다.";
+ }
+}
 function render(){
- let list=[...custom,...posts];
+ let list=[...custom,...dbPosts,...posts];
  if(active==="북마크")list=list.filter(p=>bookmarks.has(p.id));
  else if(active!=="추천"&&active!=="전체 게시물")list=list.filter(p=>p.cat===active);
  if(searchTerm)list=list.filter(p=>(p.title+p.body+p.cat+p.tag).toLowerCase().includes(searchTerm.toLowerCase()));
@@ -93,9 +115,9 @@ function render(){
  document.getElementById("readCount").textContent=read.size;
  feed.innerHTML=list.length?list.map(p=>`<article class="post" data-id="${p.id}">
  <div class="posthead"><div class="postavatar">${p.avatar||"🧑‍✈️"}</div><div><div class="postname">${p.name} <span class="handle">${p.handle}</span></div><div class="time">${p.time} · ${p.cat}</div></div><span class="topic">${p.cat}</span></div>
- ${p.title?`<div class="posttitle">${p.title}</div>`:""}
- <p class="postbody">${p.body}</p>
- ${p.visual?`<div class="visual">${art(p.visual)}<span class="visual-label">${p.caption||""}</span></div>`:""}
+ ${p.title?`<div class="posttitle">${p.isDb?escapeHtml(p.title):p.title}</div>`:""}
+ <p class="postbody">${p.isDb?escapeHtml(p.body):p.body}</p>
+ ${p.image_url?`<div class="visual"><img src="${safeImageUrl(p.image_url)}" alt="${escapeHtml(p.title)}" loading="lazy"></div>`:p.visual?`<div class="visual">${art(p.visual)}<span class="visual-label">${p.caption||""}</span></div>`:""}
  ${p.specs?`<div class="specs">${p.specs.map(s=>`<div class="spec"><b>${s[0]}</b><small>${s[1]}</small></div>`).join("")}</div>`:""}
  ${p.callout?`<div class="callout"><b>✦ DESIGN NOTE</b>${p.callout}</div>`:""}
  ${p.question?`<div class="callout"><b>THINK ABOUT IT</b>${p.question}</div>`:""}
@@ -105,7 +127,7 @@ function render(){
 }
 function setFilter(f){active=f;document.querySelectorAll("[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter===f));render()}
 document.addEventListener("click",e=>{
- const b=e.target.closest("[data-action]");if(!b)return;const id=Number(b.dataset.id),p=[...custom,...posts].find(x=>x.id===id),a=b.dataset.action;
+ const b=e.target.closest("[data-action]");if(!b)return;const id=b.dataset.id,p=[...custom,...dbPosts,...posts].find(x=>String(x.id)===String(id)),a=b.dataset.action;
  if(a==="like"){liked.has(id)?liked.delete(id):liked.add(id);read.add(id);render()}
  if(a==="save"){bookmarks.has(id)?bookmarks.delete(id):bookmarks.add(id);read.add(id);render()}
  if(a==="comment"){read.add(id);document.getElementById("comments-"+id).classList.toggle("open")}
@@ -118,5 +140,6 @@ document.getElementById("search").oninput=e=>{searchTerm=e.target.value;render()
 document.getElementById("publish").onclick=()=>{const t=document.getElementById("newpost").value.trim();if(!t)return;custom.unshift({id:Date.now(),cat:"나의 메모",name:"My Flight Deck",handle:"@you",avatar:"🧑‍✈️",time:"방금",body:t,comments:[],likes:0,tag:"#MyNote"});document.getElementById("newpost").value="";setFilter("추천")};
 document.getElementById("promptBtn").onclick=()=>{document.getElementById("newpost").value="오늘 새롭게 알게 된 항공 지식은...\n\n더 알아보고 싶은 점은...\n";document.getElementById("newpost").focus()};
 render();
+loadSupabasePosts();
 </script>
 </body></html>
