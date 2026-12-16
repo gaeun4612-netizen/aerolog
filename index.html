@@ -120,7 +120,7 @@ async function loadSupabasePosts(){
  }
 }
 function render(){
- let list=[...custom,...dbPosts,...posts];
+ let list=[...custom,...dbPosts,...(dbPosts.length?[]:posts)];
  if(active==="북마크")list=list.filter(p=>bookmarks.has(p.id));
  else if(active!=="추천"&&active!=="전체 게시물")list=list.filter(p=>p.cat===active);
  if(searchTerm)list=list.filter(p=>(p.title+p.body+p.cat+p.tag).toLowerCase().includes(searchTerm.toLowerCase()));
